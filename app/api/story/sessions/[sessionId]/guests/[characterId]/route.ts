@@ -10,6 +10,8 @@ import {
 } from "@/lib/storyStore";
 import { StorySessionSummary } from "@/types/story";
 
+const isDev = process.env.NODE_ENV !== "production";
+
 // DELETE /api/story/sessions/:sessionId/guests/:characterId -> 세션에서 Guest Character를
 // 제거한다. app/api/reminders/[id]/route.ts와 동일한 Promise<{ ... }> params 관례를 쓴다.
 export async function DELETE(
@@ -39,14 +41,37 @@ export async function DELETE(
       const allMessages = getSessionMessages(sessionId);
       const segment = allMessages.filter((m) => m.createdAt > cursor);
       if (segment.length > 0) {
-        const extracted = await extractMemoryFromStorySegment(character, segment);
-        for (const item of extracted) {
+        const { memories: extracted, rawCount, droppedCount } =
+          await extractMemoryFromStorySegment(character, segment);
+        const saved = extracted.map((item) =>
           upsertMemory({
             characterId: character.id,
             content: item.content,
             importance: item.importance,
             source: { type: "story", refId: sessionId },
-          });
+          })
+        );
+        if (isDev) {
+          console.log(
+            "[story-memory][debug]",
+            "sessionId:", sessionId,
+            "characterId:", character.id,
+            "guestName:", character.name,
+            "context: guest-removal-final-extraction",
+            "segmentMessages:", segment.length,
+            "rawExtracted:", rawCount,
+            "validated:", extracted.length,
+            "dropped:", droppedCount,
+            "saved:",
+            JSON.stringify(
+              saved.map((s) => ({
+                id: s.memory.id,
+                content: s.memory.content,
+                importance: s.memory.importance,
+                wasMerged: s.wasMerged,
+              }))
+            )
+          );
         }
       }
     }

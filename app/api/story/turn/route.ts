@@ -14,6 +14,8 @@ import {
 import { CharacterMemory } from "@/types";
 import { Story, StoryChatResponse, StoryMessage, StorySession } from "@/types/story";
 
+const isDev = process.env.NODE_ENV !== "production";
+
 // Story Mode의 유일한 진행 API. Reminder/Time Awareness/scheduler/Chat store/Chat API
 // (lib/store.ts, lib/scheduler.ts, lib/reminderGuard.ts, lib/time.ts,
 // lib/interactionTime.ts, app/api/chat/route.ts)를 전혀 import하지 않는다 — Story Mode는
@@ -119,22 +121,63 @@ export async function POST(req: NextRequest) {
         const cursor = slot.lastMemoryExtractedAt ?? slot.invitedAt;
         const segment = allMessages.filter((m) => m.createdAt > cursor);
         const userTurnsInSegment = segment.filter((m) => m.role === "user").length;
-        if (userTurnsInSegment < STORY_MEMORY_TURN_INTERVAL) continue;
+        if (userTurnsInSegment < STORY_MEMORY_TURN_INTERVAL) {
+          if (isDev) {
+            console.log(
+              "[story-memory][debug]",
+              "sessionId:", session.id,
+              "characterId:", slot.sourceCharacterId,
+              "cursor:", cursor,
+              "segmentMessages:", segment.length,
+              "userTurns:", userTurnsInSegment,
+              "interval:", STORY_MEMORY_TURN_INTERVAL,
+              "triggered: false"
+            );
+          }
+          continue;
+        }
 
         const character = getCharacterById(slot.sourceCharacterId);
         if (!character) continue;
 
-        const extracted = await extractMemoryFromStorySegment(character, segment);
-        for (const item of extracted) {
+        const { memories: extracted, rawCount, droppedCount } =
+          await extractMemoryFromStorySegment(character, segment);
+        const saved = extracted.map((item) =>
           upsertMemory({
             characterId: character.id,
             content: item.content,
             importance: item.importance,
             source: { type: "story", refId: session.id },
-          });
-        }
+          })
+        );
         const lastMessage = segment[segment.length - 1];
         markGuestMemoryExtracted(session.id, character.id, lastMessage.createdAt);
+
+        if (isDev) {
+          console.log(
+            "[story-memory][debug]",
+            "sessionId:", session.id,
+            "characterId:", character.id,
+            "guestName:", character.name,
+            "cursor:", cursor, "->", lastMessage.createdAt,
+            "segmentMessages:", segment.length,
+            "userTurns:", userTurnsInSegment,
+            "interval:", STORY_MEMORY_TURN_INTERVAL,
+            "triggered: true",
+            "rawExtracted:", rawCount,
+            "validated:", extracted.length,
+            "dropped:", droppedCount,
+            "saved:",
+            JSON.stringify(
+              saved.map((s) => ({
+                id: s.memory.id,
+                content: s.memory.content,
+                importance: s.memory.importance,
+                wasMerged: s.wasMerged,
+              }))
+            )
+          );
+        }
       } catch (err) {
         console.error(
           "[api/story/turn] guest memory extraction 실패(무시):",
