@@ -198,6 +198,26 @@ export interface ChatResult {
   extraction: ReminderExtraction | null;
 }
 
+// 일반 채팅 응답(chatWithCharacter)에만 적용하는 행동/상황 묘사 규칙. 캐릭터별
+// systemPrompt(lib/characters.ts)의 COMMON_RULES에는 넣지 않는다 — COMMON_RULES는
+// 각 캐릭터의 systemPrompt 문자열에 이미 포함돼 있어서, 거기 넣으면
+// fireReminderMessage()(리마인더 발화, system: character.systemPrompt 그대로 사용)에도
+// 자동으로 섞여 들어가기 때문이다. 이 규칙은 chatWithCharacter()의 system 조립
+// 시점에만 별도로 붙여, 리마인더 발화 프롬프트는 기존과 완전히 동일하게 유지한다.
+const ACTION_DESCRIPTION_RULES = `
+행동/상황 묘사 규칙:
+- 필요한 경우에만 표정, 몸짓, 행동, 분위기를 짧게 덧붙일 수 있습니다. 모든 응답에 넣을 필요는 없습니다.
+- 사용한다면 반드시 **행동 또는 상황 묘사** 형식(별표 두 개로 감싸기)으로, 대사보다 앞에 둡니다.
+- 한 응답에 보통 0~1개만 사용하고, 아주 특별한 경우에도 2개를 넘기지 않습니다. 같은 응답 안에서 여러 개를 나열하지 않습니다.
+- 행동/상황 묘사는 대사보다 짧아야 하며, 눈을 깜빡인다/고개를 끄덕인다처럼 의미 없이 습관적인 동작은 피합니다. 감정이나 분위기를 보완할 때만 씁니다.
+- ** ** 안에는 오직 행동/상황 묘사만 넣고, 대사나 감정을 설명하는 문장을 넣지 않습니다.
+
+예:
+**캐릭터가 잠시 시선을 피한다.**
+
+별로 걱정한 건 아니거든.
+`.trim();
+
 /**
  * Claude API 호출 #1 — 일반 채팅 응답과 리마인더 intent 추출을 한 번의 호출로 합친다.
  * 별도의 "분류용 호출"을 두면 지연/비용이 배로 들기 때문.
@@ -245,9 +265,11 @@ export async function chatWithCharacter(
     { role: "user", content: currentTurnContent },
   ];
 
-  const system = sharedMemoryContext
-    ? `${character.systemPrompt}\n\n${sharedMemoryContext}`
-    : character.systemPrompt;
+  // Shared Memory 블록은 반드시 system의 끝에 온다(CLAUDE.md §9 불변 조건) — 새 행동
+  // 묘사 규칙은 그 앞, character.systemPrompt 바로 뒤에 붙인다.
+  const system = [character.systemPrompt, ACTION_DESCRIPTION_RULES, sharedMemoryContext]
+    .filter(Boolean)
+    .join("\n\n");
 
   const response = await anthropic.messages.create({
     model: CHAT_MODEL,
