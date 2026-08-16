@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { MemoryPanel } from "@/components/MemoryPanel";
+import { ProcessingIndicator } from "@/components/ProcessingIndicator";
 import { getCharacterById } from "@/lib/characters";
 import {
   GuestCharacterSlot,
@@ -14,6 +15,14 @@ import {
 } from "@/types/story";
 import { GuestInvitePanel } from "./GuestInvitePanel";
 import { StoryMessageBlock } from "./StoryMessageBlock";
+
+// Story는 캐릭터 이름이 필요 없다 — 원작 캐릭터/Guest 유무와 무관하게 항상 자연스러운
+// 정적 3단계 문구(실제 서버 진행률과 무관, 체감용).
+const STORY_INDICATOR_MESSAGES = [
+  "이야기의 흐름을 확인하고 있어요…",
+  "등장인물들의 상황을 정리하고 있어요…",
+  "다음 장면을 만들고 있어요…",
+];
 
 /**
  * 인터랙티브 소설 진행 화면. Chat Mode의 ChatWindow/ChatApp과 달리 폴링이 없다 —
@@ -95,6 +104,15 @@ export function StoryScreen({
     });
     hasScrolledOnceRef.current = true;
   }, [messages.length]);
+
+  // Processing Indicator는 messages 배열에 포함되지 않으므로 위 effect가 반응하지
+  // 않는다 — sending이 false→true가 되는 순간에만(문구 전환마다는 X) 한 번, 기존과
+  // 동일한 near-bottom 가드를 적용해 스크롤한다. 과거 내용을 읽던 중이면 건드리지 않는다.
+  useEffect(() => {
+    if (!sending) return;
+    if (!isNearBottomRef.current) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [sending]);
 
   const handleSend = useCallback(async () => {
     const text = input.trim();
@@ -243,6 +261,9 @@ export function StoryScreen({
           {messages.map((m) => (
             <StoryMessageBlock key={m.id} message={m} />
           ))}
+          {sending && (
+            <ProcessingIndicator variant="story" messages={STORY_INDICATOR_MESSAGES} />
+          )}
           <div ref={bottomRef} />
         </div>
 

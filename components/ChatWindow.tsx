@@ -4,11 +4,27 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Character, Message, ReminderCardItem } from "@/types";
 import { ChatHeader } from "./ChatHeader";
 import { MessageBubble } from "./MessageBubble";
+import { ProcessingIndicator } from "./ProcessingIndicator";
 import { ReminderSystemCard } from "./ReminderSystemCard";
 
 type TimelineItem =
   | { kind: "message"; key: string; createdAt: string; data: Message }
   | { kind: "reminderCard"; key: string; createdAt: string; data: ReminderCardItem };
+
+/**
+ * 한글 주격 조사(이/가) 판별. 표준 받침 판별식 — 마지막 글자가 한글 음절이고 종성이
+ * 있으면 "이", 없으면 "가"(한글이 아니거나 빈 문자열이면 기본값 "가"). 캐릭터 이름은
+ * lib/characters.ts에 고정 6개뿐이지만 "레이/유이/미나/세라/루나"는 받침이 없어 "가"가
+ * 맞고 "아린"만 받침(ㄴ)이 있어 "이"가 맞다 — 하드코딩하면 아린만 틀리므로 작은 순수
+ * 함수로 둔다.
+ */
+function getSubjectParticle(name: string): "이" | "가" {
+  const lastChar = name.trim().at(-1);
+  if (!lastChar) return "가";
+  const code = lastChar.charCodeAt(0);
+  if (code < 0xac00 || code > 0xd7a3) return "가";
+  return (code - 0xac00) % 28 !== 0 ? "이" : "가";
+}
 
 export function ChatWindow({
   character,
@@ -56,9 +72,28 @@ export function ChatWindow({
     return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }, [messages, reminderCards]);
 
+  // 캐릭터 이름 기반 3단계 문구. sending 중에만 렌더링되므로 매 렌더마다 새로 만들어도
+  // 비용이 크지 않지만, character가 안 바뀌면 재계산할 이유가 없어 memo한다.
+  const chatIndicatorMessages = useMemo(() => {
+    const p = getSubjectParticle(character.name);
+    return [
+      `${character.name}${p} 대화를 읽고 있어요…`,
+      `${character.name}${p} 기억과 맥락을 정리하고 있어요…`,
+      `${character.name}${p} 답변을 준비하고 있어요…`,
+    ];
+  }, [character.name]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [timeline.length]);
+
+  // Processing Indicator는 timeline에 포함되지 않으므로 위 effect가 반응하지 않는다 —
+  // sending이 false→true가 되는 순간에만(문구 전환마다는 X) 한 번 스크롤해 Indicator가
+  // 보이게 한다. Chat은 기존에도 near-bottom 가드 없이 항상 스크롤하는 정책이라 여기도
+  // 동일하게 무조건 스크롤한다(Story와 다름 — Story는 near-bottom 가드가 있다).
+  useEffect(() => {
+    if (sending) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [sending]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -95,6 +130,7 @@ export function ChatWindow({
             />
           )
         )}
+        {sending && <ProcessingIndicator variant="chat" messages={chatIndicatorMessages} />}
         <div ref={bottomRef} />
       </div>
 
