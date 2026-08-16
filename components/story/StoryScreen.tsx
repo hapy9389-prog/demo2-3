@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { MemoryPanel } from "@/components/MemoryPanel";
 import { getCharacterById } from "@/lib/characters";
 import {
   GuestCharacterSlot,
@@ -46,6 +47,7 @@ export function StoryScreen({
     initialGuestCharacters
   );
   const [guestPanelOpen, setGuestPanelOpen] = useState(false);
+  const [memoryPanelOpen, setMemoryPanelOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   // 사용자가 스크롤 바닥 근처(120px 이내)에 있는지 계속 추적한다. 과거 내용을 읽으려고
@@ -198,6 +200,16 @@ export function StoryScreen({
             <p className="truncate font-semibold text-neutral-900">{story.title}</p>
             <p className="truncate text-xs text-neutral-500">{story.genre}</p>
           </div>
+          {currentGuestCharacter && (
+            <button
+              type="button"
+              onClick={() => setMemoryPanelOpen(true)}
+              aria-label={`${currentGuestCharacter.name}의 기억 보기`}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-lg text-violet-600 transition-colors hover:bg-violet-100"
+            >
+              🧠
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setGuestPanelOpen(true)}
@@ -267,6 +279,14 @@ export function StoryScreen({
         onInvite={handleInviteGuest}
         onRemove={handleRemoveGuest}
       />
+
+      {memoryPanelOpen && currentGuestCharacter && (
+        <MemoryPanel
+          characterId={currentGuestCharacter.id}
+          characterName={currentGuestCharacter.name}
+          onClose={() => setMemoryPanelOpen(false)}
+        />
+      )}
     </div>
   );
 }

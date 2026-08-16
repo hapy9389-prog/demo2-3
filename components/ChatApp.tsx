@@ -7,6 +7,7 @@ import { formatReminderTime } from "@/lib/time";
 import { ChatResponse, Message, ReminderCardItem, ReminderWithCharacter } from "@/types";
 import { ChatWindow } from "./ChatWindow";
 import { HomeScreen } from "./HomeScreen";
+import { MemoryPanel } from "./MemoryPanel";
 import { NewMessageToast } from "./NewMessageToast";
 import { ReminderPanel } from "./ReminderPanel";
 
@@ -30,6 +31,7 @@ export function ChatApp() {
   const [reminderCards, setReminderCards] = useState<ReminderCardItem[]>([]);
   const [reminders, setReminders] = useState<ReminderWithCharacter[]>([]);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
+  const [memorySheetOpen, setMemorySheetOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -294,6 +296,7 @@ export function ChatApp() {
             error={error}
             onBack={() => setView("home")}
             onOpenReminders={() => setReminderSheetOpen(true)}
+            onOpenMemory={() => setMemorySheetOpen(true)}
           />
         )}
 
@@ -303,6 +306,14 @@ export function ChatApp() {
           onClose={() => setReminderSheetOpen(false)}
           onDelete={handleDeleteReminder}
         />
+
+        {memorySheetOpen && (
+          <MemoryPanel
+            characterId={activeCharacterId}
+            characterName={activeCharacter.name}
+            onClose={() => setMemorySheetOpen(false)}
+          />
+        )}
 
         {toast && <NewMessageToast text={toast} />}
       </div>

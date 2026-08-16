@@ -188,3 +188,20 @@ export interface CharacterMemory {
   /** soft delete 마커. MVP에서는 이 필드와 store 함수만 존재하고 API/UI에는 연결하지 않는다. */
   deletedAt: string | null;
 }
+
+/**
+ * GET /api/memories 응답 항목 - 표시용 슬림 DTO. CharacterMemory의 내부 랭킹/사용
+ * 통계 필드(useCount/lastUsedAt/deletedAt/source.refId)는 클라이언트에 노출하지 않는다.
+ */
+export interface MemoryListItem {
+  id: string;
+  content: string;
+  importance: number; // 1~5
+  source: { type: "chat" | "story" };
+  updatedAt: string; // ISO
+}
+
+/** GET /api/memories 응답 모양 */
+export interface MemoryListResponse {
+  memories: MemoryListItem[];
+}

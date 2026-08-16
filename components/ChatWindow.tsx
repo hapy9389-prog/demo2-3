@@ -20,6 +20,7 @@ export function ChatWindow({
   error,
   onBack,
   onOpenReminders,
+  onOpenMemory,
 }: {
   character: Character;
   messages: Message[];
@@ -31,6 +32,7 @@ export function ChatWindow({
   error: string | null;
   onBack: () => void;
   onOpenReminders: () => void;
+  onOpenMemory: () => void;
 }) {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,7 @@ export function ChatWindow({
         bellPulseTick={bellPulseTick}
         onBack={onBack}
         onOpenReminders={onOpenReminders}
+        onOpenMemory={onOpenMemory}
       />
 
       <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
