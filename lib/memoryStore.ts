@@ -216,6 +216,50 @@ export function markMemoriesUsed(ids: string[], now: Date = new Date()): void {
   if (changed) persist();
 }
 
+// ---------- Memory Manager(사용자 직접 CRUD) ----------
+
+/** memoryId 단건 조회. deletedAt 여부와 무관하게 반환한다(ownership/상태 검증은 호출부 책임). */
+export function getMemoryById(id: string): CharacterMemory | undefined {
+  return getStore().memories.find((m) => m.id === id);
+}
+
+export type UpdateImportanceResult =
+  | { ok: true; memory: CharacterMemory }
+  | { ok: false; reason: "not_found" | "already_deleted" };
+
+/**
+ * importance만 변경한다(1~5 clamp). updatedAt은 의도적으로 건드리지 않는다 — updatedAt은
+ * "이 기억의 내용이 마지막으로 갱신/재확인된 시각"이라는 의미로 upsertMemory()의 생성/
+ * dedup-merge 경로에서만 쓰이며, rankMemories()의 recencyScore가 이를 "최근에 다시
+ * 확인된 사실"이라는 신호로 해석한다. 단순 중요도 재평가는 내용이 새로 확인된 것이
+ * 아니므로 이 의미를 침범하지 않는다 — 그래서 중요도 변경은 ranking의 importance*2 항에만
+ * 반영되고 recencyScore는 그대로 유지된다.
+ */
+export function updateMemoryImportance(id: string, importance: number): UpdateImportanceResult {
+  const memory = getStore().memories.find((m) => m.id === id);
+  if (!memory) return { ok: false, reason: "not_found" };
+  if (memory.deletedAt !== null) return { ok: false, reason: "already_deleted" };
+  memory.importance = Math.min(5, Math.max(1, Math.round(importance)));
+  persist();
+  return { ok: true, memory };
+}
+
+/**
+ * 사용자가 MemoryPanel에서 직접 추가하는 기억의 유일한 진입점. upsertMemory()를 그대로
+ * 재사용해 dedup(findSimilarMemory, Jaccard≥0.8 merge)까지 자동/수동 기억이 완전히 동일한
+ * 경로를 타게 한다 — "manual"이라는 source 태그만 여기서 붙인다. content 길이 검증(300자
+ * 초과 거부)은 이 함수의 책임이 아니라 호출부(app/api/memories/route.ts)가 upsertMemory
+ * 호출 이전에 이미 끝낸 상태여야 한다 — 여기서는 자동 extraction과 동일하게 그냥
+ * 저장한다(이중 truncate는 no-op이므로 안전).
+ */
+export function createManualMemory(input: {
+  characterId: string;
+  content: string;
+  importance: number;
+}): { memory: CharacterMemory; wasMerged: boolean } {
+  return upsertMemory({ ...input, source: { type: "manual", refId: "manual" } });
+}
+
 // ---------- 삭제 ----------
 
 export type SoftDeleteMemoryResult = { ok: true } | { ok: false; reason: "not_found" };

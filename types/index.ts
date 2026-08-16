@@ -176,10 +176,15 @@ export interface CharacterMemory {
   content: string;
   /** 1(사소함)~5(중요함) 정수. 높을수록 selectMemoriesForPrompt()에서 우선 선택된다. */
   importance: number;
-  /** 이 기억이 어디서 왔는지. Story는 Guest Character만 대상이다(원작 캐릭터는 제외). */
+  /**
+   * 이 기억이 어디서 왔는지. Story는 Guest Character만 대상이다(원작 캐릭터는 제외).
+   * "manual"은 사용자가 MemoryPanel에서 직접 추가한 기억(Memory Manager, refId는 항상
+   * 고정 문자열 "manual" — 원본 메시지/세션이 없으므로 optional로 바꾸지 않고 고정값을
+   * 쓴다, lib/memoryStore.ts의 createManualMemory() 참고).
+   */
   source: {
-    type: "chat" | "story";
-    /** chat: 원본 user Message.id / story: 원본 StorySession.id */
+    type: "chat" | "story" | "manual";
+    /** chat: 원본 user Message.id / story: 원본 StorySession.id / manual: 고정값 "manual" */
     refId: string;
   };
   createdAt: string; // ISO — 최초 추출 시각(dedup 병합이 일어나도 바뀌지 않는다)
@@ -205,7 +210,7 @@ export interface MemoryListItem {
   id: string;
   content: string;
   importance: number; // 1~5
-  source: { type: "chat" | "story" };
+  source: { type: "chat" | "story" | "manual" };
   updatedAt: string; // ISO
 }
 
