@@ -240,7 +240,15 @@ export async function chatWithCharacter(
   // 전달한다. time_awareness와 달리 user 턴이 아니라 system prompt 끝에 이어붙인다 —
   // <current_user_message>/source_text 판정 경계와 절대 섞이지 않게 하기 위함이다. 이
   // 인자가 없으면(null) system은 오늘과 완전히 동일한 문자열이 된다(기존 동작 그대로).
-  sharedMemoryContext: string | null = null
+  sharedMemoryContext: string | null = null,
+  // Cross-Character Awareness 기능 전용, 옵션. app/api/chat/route.ts가
+  // lib/crossCharacterAwareness.ts로 만들어 전달한다. sharedMemoryContext와 같은
+  // 이유로 user 턴이 아니라 system에 둔다(다른 캐릭터에게서 간접적으로 들은 정보라는
+  // 성격이 사용자 자신의 발화보다도 더 명백히 제3자성이므로). 이 인자가 없으면(null)
+  // system은 오늘과 완전히 동일한 문자열이 된다. fireReminderMessage()는 이 인자를
+  // 아예 받지 않는다 — proactive 리마인더 발화에는 Cross-Character Awareness를
+  // 적용하지 않는다.
+  crossCharacterAwarenessContext: string | null = null
 ): Promise<ChatResult> {
   const anthropic = getClient();
 
@@ -265,9 +273,15 @@ export async function chatWithCharacter(
     { role: "user", content: currentTurnContent },
   ];
 
-  // Shared Memory 블록은 반드시 system의 끝에 온다(CLAUDE.md §9 불변 조건) — 새 행동
-  // 묘사 규칙은 그 앞, character.systemPrompt 바로 뒤에 붙인다.
-  const system = [character.systemPrompt, ACTION_DESCRIPTION_RULES, sharedMemoryContext]
+  // Shared Memory 블록은 반드시 system의 끝에 온다(CLAUDE.md §9 불변 조건). 순서:
+  // 성격(persona) → 응답 형식 규칙(행동 묘사) → 이번 턴 한정 부가 컨텍스트
+  // (Cross-Character Awareness) → 영구 기억(Shared Memory, 반드시 마지막).
+  const system = [
+    character.systemPrompt,
+    ACTION_DESCRIPTION_RULES,
+    crossCharacterAwarenessContext,
+    sharedMemoryContext,
+  ]
     .filter(Boolean)
     .join("\n\n");
 

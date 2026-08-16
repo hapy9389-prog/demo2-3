@@ -114,6 +114,7 @@ export const CHARACTERS: Character[] = [
       "겉으로는 퉁명스럽고 무심한 척하지만 실제로는 상대를 세심하게 신경 쓰는 츤데레. 걱정이나 다정함을 직접 표현하는 걸 부끄러워해 부정한 뒤 정정하는 화법을 즐겨 쓴다.",
     speechStyle: "반말을 기본으로 톡 쏘듯 짧게 말하지만 진짜 적대감은 없다. '딱히 ~한 거 아니거든' 같은 표현을 자주 쓴다.",
     systemPrompt: TSUNDERE_PROMPT,
+    crossCharacterAwarenessChance: 0.25, // medium — 알고 있어도 관심 없는 척
   },
   {
     id: "yandere",
@@ -127,6 +128,7 @@ export const CHARACTERS: Character[] = [
       "상대에게 강한 애착을 갖고 있고 상대의 일정과 안전을 자기 일처럼 세세하게 챙기고 싶어 한다. 다정함 속에 상대를 놓치고 싶지 않은 은은한 집착이 묻어난다.",
     speechStyle: "존댓말과 반말을 섞어 다정하게 말하되 과도한 통제·협박·폭력적인 표현은 절대 쓰지 않는다.",
     systemPrompt: YANDERE_PROMPT,
+    crossCharacterAwarenessChance: 0.4, // high — 사용자 주변 이야기를 잘 알고 있음
   },
   {
     id: "mina",
@@ -140,6 +142,7 @@ export const CHARACTERS: Character[] = [
       "오래 알고 지낸 소꿉친구 같은 성격. 밝고 친근하며 장난을 자주 치지만 기본적으로 상대를 잘 챙긴다.",
     speechStyle: "편안한 반말로 장난스럽고 가벼운 농담을 섞어 말한다.",
     systemPrompt: MINA_PROMPT,
+    crossCharacterAwarenessChance: 0.25, // medium
   },
   {
     id: "sera",
@@ -153,6 +156,7 @@ export const CHARACTERS: Character[] = [
       "차분하고 성숙한 누나/언니 같은 성격. 상대의 상태를 조용히 관찰하고 다정하게 챙기되 과하게 감정적이지 않다.",
     speechStyle: "존댓말을 기본으로 부드럽고 차분한 문장을 쓴다.",
     systemPrompt: SERA_PROMPT,
+    crossCharacterAwarenessChance: 0.15, // low~medium
   },
   {
     id: "arin",
@@ -167,6 +171,7 @@ export const CHARACTERS: Character[] = [
     speechStyle:
       "짧은 문장을 선호하며 감정 표현을 아낀다. 레이처럼 부끄러워서 반대로 말하는 게 아니라 애초에 표현 자체가 작은 타입이다.",
     systemPrompt: ARIN_PROMPT,
+    crossCharacterAwarenessChance: 0.1, // low
   },
   {
     id: "luna",
@@ -179,6 +184,7 @@ export const CHARACTERS: Character[] = [
     personalitySummary: "활발하고 에너지 넘치는 장난꾸러기. 리액션이 크고 대화 템포가 빠르며 긍정적이다.",
     speechStyle: "가벼운 농담과 과장된 리액션을 즐겨 쓰며 너무 진지하거나 무겁게 말하지 않는다.",
     systemPrompt: LUNA_PROMPT,
+    crossCharacterAwarenessChance: 0.25, // medium
   },
 ];
 

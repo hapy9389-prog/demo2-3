@@ -116,6 +116,14 @@ export interface Character {
   /** 1~2문장 말투 요약. personalitySummary와 같은 이유로 별도 필드로 둔다. */
   speechStyle: string;
   systemPrompt: string;
+  /**
+   * Cross-Character Awareness(캐릭터 간 간접 인지) 확률, 0~1. 이번 턴에 다른 캐릭터의
+   * 중요한 Memory 하나를 간접 context로 받을 확률이다(lib/crossCharacterAwareness.ts).
+   * **미지정(undefined)이면 0으로 취급한다 — non-zero global default가 아니다.** 이
+   * 기능은 캐릭터 성격에 따른 opt-in이므로, 새 캐릭터를 추가하면서 이 필드를 깜빡
+   * 누락해도 자동으로 다른 캐릭터 정보를 언급하기 시작하면 안 된다.
+   */
+  crossCharacterAwarenessChance?: number;
 }
 
 /**

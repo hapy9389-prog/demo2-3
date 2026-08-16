@@ -67,6 +67,18 @@ export function getMemoriesForCharacter(
   );
 }
 
+/**
+ * Cross-Character Awareness 전용 조회(lib/crossCharacterAwareness.ts). characterId로
+ * 필터링하는 getMemoriesForCharacter()와 반대로, 그 characterId를 **제외한** 모든 활성
+ * Memory를 반환한다. 정렬/중요도 필터/민감정보 필터/선택은 전부 호출부의 책임이다 —
+ * 여기서는 순수 조회만 한다(soft-delete만 기본 제외).
+ */
+export function getMemoriesExcludingCharacter(excludeCharacterId: string): CharacterMemory[] {
+  return getStore().memories.filter(
+    (m) => m.characterId !== excludeCharacterId && m.deletedAt === null
+  );
+}
+
 // ---------- dedup ----------
 
 // "거의 같은 말을 다르게 표현한 경우"만 병합 대상으로 삼는 보수적인 임계값. 한국어 공백

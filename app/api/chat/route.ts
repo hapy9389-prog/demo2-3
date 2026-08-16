@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCharacterById } from "@/lib/characters";
 import { chatWithCharacter } from "@/lib/claude";
+import {
+  buildCrossCharacterAwarenessBlock,
+  getCrossCharacterCandidates,
+  pickCrossCharacterCandidate,
+  shouldUseCrossCharacterAwareness,
+} from "@/lib/crossCharacterAwareness";
+import { getDevCrossAwarenessOverride } from "@/lib/devCrossAwarenessOverride";
 import { getDevInteractionOverride } from "@/lib/devInteractionOverride";
 import { buildTimeAwarenessForCharacter } from "@/lib/interactionTime";
 import { CHAT_MEMORY_EXTRACTION_INTERVAL, extractMemoryFromChat } from "@/lib/memoryClaude";
@@ -71,6 +78,52 @@ export async function POST(req: NextRequest) {
   const selectedMemories = selectMemoriesForPrompt(characterId, memoryNow);
   const sharedMemoryContext = buildSharedMemoryBlock(selectedMemories);
 
+  // Cross-Character Awareness 선택(부작용 없음) — Reminder/Time Awareness/Shared Memory
+  // prompt usage(markMemoriesUsed)와 완전히 무관한 별도의 일회성 context다. 다른
+  // Character의 Memory를 이 Character의 Shared Memory로 복사하지 않는다 — 이번 턴
+  // system prompt에만 임시로 주입한다. 당첨되지 않거나(확률/후보 없음) dev override가
+  // 없으면 crossCharacterAwarenessContext는 null이 되어 system prompt가 오늘과 완전히
+  // 동일해진다(기존 동작 그대로 유지).
+  const devCrossOverride = getDevCrossAwarenessOverride(characterId);
+  const crossAwarenessChance = character.crossCharacterAwarenessChance ?? 0;
+  const crossAwarenessHit =
+    devCrossOverride?.forceOn === true || shouldUseCrossCharacterAwareness(crossAwarenessChance);
+
+  let crossCharacterAwarenessContext: string | null = null;
+  let crossAwarenessDebugSelection: { sourceCharacterId: string; memoryId: string } | null = null;
+  if (crossAwarenessHit) {
+    let candidates = getCrossCharacterCandidates(characterId);
+    if (devCrossOverride?.sourceCharacterId) {
+      candidates = candidates.filter(
+        (m) => m.characterId === devCrossOverride.sourceCharacterId
+      );
+    }
+    const picked = pickCrossCharacterCandidate(candidates);
+    if (picked) {
+      const sourceCharacter = getCharacterById(picked.characterId);
+      crossCharacterAwarenessContext = buildCrossCharacterAwarenessBlock(
+        sourceCharacter?.name ?? "다른 사람",
+        picked.content
+      );
+      crossAwarenessDebugSelection = { sourceCharacterId: picked.characterId, memoryId: picked.id };
+    }
+  }
+  if (isDev) {
+    // JSON.stringify로 명시 직렬화한다 — 객체를 console.log의 trailing arg로 그대로
+    // 넘기면 Next dev의 구조화 로거가 "{}"로 collapse하는 경우가 있어(관찰됨), 문자열로
+    // 확실히 남긴다.
+    console.log(
+      "[cross-awareness][debug] chance:",
+      crossAwarenessChance,
+      "hit:",
+      crossAwarenessHit,
+      "forced:",
+      devCrossOverride?.forceOn === true,
+      "selected:",
+      JSON.stringify(crossAwarenessDebugSelection)
+    );
+  }
+
   const userMsg = addMessage({
     characterId,
     role: "user",
@@ -85,7 +138,8 @@ export async function POST(req: NextRequest) {
       history,
       trimmedMessage,
       timeAwarenessContext,
-      sharedMemoryContext
+      sharedMemoryContext,
+      crossCharacterAwarenessContext
     );
   } catch (err) {
     console.error("[api/chat] Claude 호출 실패:", err);
